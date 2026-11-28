@@ -54,7 +54,10 @@ provenance attested automatically — for a **public** repository publishing a p
 package; a private repository publishes fine but gets no attestation. The published
 version's page on npm shows the commit and workflow that built it.
 
-If you forget the bump, the tag already exists and the action **fails loudly** without
+A merge that does not bump the version (docs, chores) has nothing to release: its
+`v<version>` tag sits on an earlier commit of `main` and the version is on npm, so the
+release job prints a notice and stops, green. A tag that exists anywhere else, or one
+whose version never reached npm, is a collision: the action **fails loudly** without
 publishing. Bump and merge again. That guard is deliberate.
 
 ## 4. A bad version: deprecate, never unpublish

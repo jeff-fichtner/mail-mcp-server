@@ -3,8 +3,11 @@
 #
 # The ritual: bump `version` in package.json, merge to main. The release job runs the
 # full check gate, then the Action tags v<version> verbatim; the publish job publishes.
-# A failed check leaves no tag. A forgotten bump means the tag already exists and the
-# Action fails loudly — that is the guard, not a bug.
+# A failed check leaves no tag. A merge that does not bump the version (docs, chores) has
+# nothing to release: its version is already tagged on an earlier commit of this branch
+# and already on npm, so the run says so and stops, green. A version whose tag exists
+# anywhere else, or whose tag exists but never reached npm, is a collision the Action
+# refuses, loudly.
 #
 # Two jobs, because they hold different credentials: the token that can push a tag to
 # this repository never shares a job with the identity that can publish to npm.
@@ -47,18 +50,39 @@ jobs:
         with:
           fetch-depth: 0 # full history + tags — the derivation refuses a shallow clone
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # Nothing to release when this version's tag already sits on an earlier commit of
+      # this branch and the version is out: on npm for a public package, or tagged at all
+      # for a private one (a tag is the whole of its release). Every other case goes on to
+      # the Action, whose exists-guard refuses a collision loudly.
+      - id: pkg
+        run: |
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          private="$(node -p "require('./package.json').private === true")"
+          echo "private=${private}" >> "$GITHUB_OUTPUT"
+          tag="v${version}"
+          if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null \
+            && git merge-base --is-ancestor "${tag}" HEAD; then
+            if [ "${private}" = "true" ] \
+              || [ "$(npm view "${name}@${version}" version 2>/dev/null)" = "${version}" ]; then
+              echo "released=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::${name}@${version} is already released as ${tag}; this push carries no new version, so there is nothing to release."
+            fi
+          fi
+
+      - if: steps.pkg.outputs.released != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24'
           cache: npm
 
-      - run: npm ci
-      - run: npm run check:all # the push-side gate: a failed check leaves no tag
-
-      - id: pkg
-        run: echo "private=$(node -p "require('./package.json').private === true")" >> "$GITHUB_OUTPUT"
+      - if: steps.pkg.outputs.released != 'true'
+        run: npm ci
+      - if: steps.pkg.outputs.released != 'true'
+        run: npm run check:all # the push-side gate: a failed check leaves no tag
 
       - id: release
+        if: steps.pkg.outputs.released != 'true'
         uses: jeff-fichtner/snackbyte-release-flow-action@01d5fa53356ad4b04b2388a43eda867cc947b670 # v1.2.7
         with:
           version-strategy: package-json # library: tag the package.json version verbatim
