@@ -23,6 +23,19 @@ const BODY_MAX_CHARS = 20000;
 const BATCH_MODIFY_MAX = 1000;
 const SUMMARY_HEADERS = ['From', 'Subject', 'Date'];
 const UNSUBSCRIBE_HEADERS = ['From', 'List-Unsubscribe', 'List-Unsubscribe-Post'];
+// get_message returns each of these that the message has. Gmail keeps Bcc only on the sender's own
+// copy of a sent, scheduled or draft message, which is where an agent checks who a send went to.
+const MESSAGE_HEADERS = [
+  'From',
+  'To',
+  'Cc',
+  'Bcc',
+  'Date',
+  'Subject',
+  'Message-ID',
+  'List-Unsubscribe',
+  'List-Unsubscribe-Post',
+];
 // Listing ids is cheap (500 per call) and archiving or labelling takes 1,000 per call, but reading
 // headers runs near 300 messages a minute. So a dry run counts exactly and reads headers only for a
 // sample; trash goes message by message, so it keeps a lower cap.
@@ -213,29 +226,9 @@ export class Mail {
 
   async getMessage(mailbox: string, id: string, full: boolean) {
     const gmail = this.gmail(mailbox);
-    const message = full
-      ? await gmail.full(id)
-      : await gmail.metadata(id, [
-          'From',
-          'To',
-          'Cc',
-          'Date',
-          'Subject',
-          'Message-ID',
-          'List-Unsubscribe',
-          'List-Unsubscribe-Post',
-        ]);
+    const message = full ? await gmail.full(id) : await gmail.metadata(id, MESSAGE_HEADERS);
     const headers: Record<string, string> = {};
-    for (const name of [
-      'From',
-      'To',
-      'Cc',
-      'Date',
-      'Subject',
-      'Message-ID',
-      'List-Unsubscribe',
-      'List-Unsubscribe-Post',
-    ]) {
+    for (const name of MESSAGE_HEADERS) {
       const value = header(message, name);
       if (value !== undefined) {
         headers[name] = value;

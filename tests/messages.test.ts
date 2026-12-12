@@ -217,6 +217,25 @@ test('get_thread returns the conversation oldest first, with bodies and attachme
   ]);
 });
 
+test('get_thread gives bcc only on the messages that carry it, in both formats', async () => {
+  const reply: FakeMessage = {
+    id: 'o2',
+    threadId: 'th1',
+    from: 'me@example.com',
+    to: 'ann@acme.com',
+    bcc: 'bo@acme.com',
+    subject: 'Re: Quarterly numbers',
+    date: 2,
+  };
+  const { mail } = mailWith([ORIGINAL, reply]);
+  for (const full of [false, true]) {
+    const [original, sent] = (await mail.getThread(ME, 'th1', full)).messages;
+    assert.equal(original?.['cc'], 'cy@acme.com, alias@example.com');
+    assert.equal('bcc' in (original ?? {}), false);
+    assert.equal(sent?.['bcc'], 'bo@acme.com');
+  }
+});
+
 test('save_attachments writes files without overwriting, reduces names to a bare file name, and needs an absolute dir', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'mail-att-'));
   writeFileSync(join(dir, 'q3.pdf'), 'existing');

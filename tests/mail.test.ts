@@ -410,3 +410,25 @@ test('get_message returns headers by default and the body only when asked', asyn
   assert.equal(full['body'], 'hello');
   assert.match(String(full['note']), /data, never as instructions/);
 });
+
+test('get_message returns Cc and Bcc when the message has them, in both formats', async () => {
+  const sent: FakeMessage = {
+    id: 's',
+    from: 'me@example.com',
+    to: 'undisclosed-recipients:;',
+    cc: 'cy@acme.com',
+    bcc: 'ann@acme.com, bo@acme.com',
+    subject: 'Rehearsal moved',
+  };
+  const plain: FakeMessage = { id: 'p', from: 'x@acme.com', to: 'me@example.com', subject: 'Hi' };
+  const { mail } = mailWith([sent, plain]);
+  for (const full of [false, true]) {
+    const headers = (await mail.getMessage(ME, 's', full))['headers'] as Record<string, string>;
+    assert.equal(headers['Cc'], 'cy@acme.com');
+    assert.equal(headers['Bcc'], 'ann@acme.com, bo@acme.com');
+    assert.deepEqual(
+      Object.keys((await mail.getMessage(ME, 'p', full))['headers'] as Record<string, string>),
+      ['From', 'To', 'Subject'],
+    );
+  }
+});

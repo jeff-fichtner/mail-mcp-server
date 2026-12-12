@@ -48,6 +48,10 @@ Reads, drafts, creating or renaming a label, and deleting a filter run directly.
 | Settings      | `get_vacation`, `plan_set_vacation`; `list_send_as`, `plan_create_send_as`, `plan_update_send_as`, `plan_delete_send_as`; `list_forwarding`, `plan_add_forwarding_address`, `plan_set_auto_forward` |
 | Acting        | `execute_plan`                                                                                                                                                                                      |
 
+`get_message` and `get_thread` return Cc and Bcc when a message has them. Gmail keeps Bcc only on
+the sender's own copy of a sent, scheduled or draft message, so that copy is where to check who a
+Bcc send went to.
+
 The Gmail API can't reach these, so they aren't here: inbox type and tabs, snooze, mute, and
 delegation (which needs a service account).
 

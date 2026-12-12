@@ -217,12 +217,15 @@ async function fetchAttachment(
 export async function getThread(gmail: Gmail, threadId: string, full: boolean) {
   const thread = await gmail.thread(threadId, full);
   const messages = (thread.messages ?? []).map((m) => {
+    // Only the sender's own copy carries Bcc, so the field appears only on messages that have it.
+    const bcc = header(m, 'Bcc');
     const out: Record<string, unknown> = {
       id: m.id,
       date: m.internalDate ? new Date(Number(m.internalDate)).toISOString() : null,
       from: header(m, 'From') ?? '',
       to: header(m, 'To') ?? '',
       cc: header(m, 'Cc') ?? '',
+      ...(bcc === undefined ? {} : { bcc }),
       subject: header(m, 'Subject') ?? '',
       labels: m.labelIds ?? [],
     };
