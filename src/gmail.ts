@@ -92,7 +92,7 @@ export interface SendAs {
   signature?: string;
 }
 
-const THREAD_HEADERS = ['From', 'To', 'Cc', 'Date', 'Subject', 'Message-ID'];
+const THREAD_HEADERS = ['From', 'To', 'Cc', 'Bcc', 'Date', 'Subject', 'Message-ID'];
 
 export class GmailError extends Error {
   readonly status: number;

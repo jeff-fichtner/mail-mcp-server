@@ -23,6 +23,7 @@ export interface FakeMessage {
   listUnsubscribePost?: string;
   to?: string;
   cc?: string;
+  bcc?: string;
   replyTo?: string;
   messageId?: string;
   references?: string;
@@ -48,6 +49,7 @@ function headersOf(m: FakeMessage) {
     ['List-Unsubscribe-Post', m.listUnsubscribePost],
     ['To', m.to],
     ['Cc', m.cc],
+    ['Bcc', m.bcc],
     ['Reply-To', m.replyTo],
     ['Message-ID', m.messageId],
     ['References', m.references],
@@ -60,8 +62,14 @@ function headersOf(m: FakeMessage) {
   return h;
 }
 
-function messageJson(m: FakeMessage, full: boolean) {
-  const headers = headersOf(m);
+// Like Gmail, a metadata read that names headers returns only those (matched case-insensitively).
+function messageJson(m: FakeMessage, url: URL) {
+  const full = url.searchParams.get('format') === 'full';
+  const named = new Set(url.searchParams.getAll('metadataHeaders').map((n) => n.toLowerCase()));
+  const headers =
+    url.searchParams.get('format') === 'metadata' && named.size > 0
+      ? headersOf(m).filter((h) => named.has(h.name.toLowerCase()))
+      : headersOf(m);
   const payload = full
     ? {
         mimeType: 'multipart/mixed',
@@ -214,7 +222,7 @@ export function fakeGmail(messages: FakeMessage[], extra?: (call: Call) => Respo
           error: { code: 404, message: 'Not Found', errors: [{ reason: 'notFound' }] },
         });
       }
-      return json(200, messageJson(m, url.searchParams.get('format') === 'full'));
+      return json(200, messageJson(m, url));
     }
     const attachment = /^\/messages\/([^/]+)\/attachments\/att-(\d+)$/.exec(path);
     if (call.method === 'GET' && attachment) {
@@ -226,8 +234,7 @@ export function fakeGmail(messages: FakeMessage[], extra?: (call: Call) => Respo
     const thread = /^\/threads\/([^/]+)$/.exec(path);
     if (call.method === 'GET' && thread) {
       const inThread = sorted.filter((m) => threadOf(m) === thread[1]).reverse();
-      const full = url.searchParams.get('format') === 'full';
-      return json(200, { id: thread[1], messages: inThread.map((m) => messageJson(m, full)) });
+      return json(200, { id: thread[1], messages: inThread.map((m) => messageJson(m, url)) });
     }
     if (call.method === 'GET' && path === '/settings/sendAs') {
       return json(200, { sendAs: SEND_AS });
