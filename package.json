@@ -1,6 +1,6 @@
 {
   "name": "@snackbyte/mail-mcp-server",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Zero-dependency MCP server for Gmail: one OAuth token per mailbox, search, sender counts, unsubscribe, bulk label/archive/trash, filters. Every change is a dry-run plan first.",
   "keywords": [
     "mcp",
